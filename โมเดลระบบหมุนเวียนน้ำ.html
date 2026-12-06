@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>โมเดลระบบหมุนเวียนน้ำ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly science-fair model, clear and calm
+   IDEA: a classroom demo bench seen in 3D, like a lab sheet with a live model
+   PICTURE: rotatable 3D table, upper bottle, lower tank with pump, two hoses with moving water
+   COLOUR and TYPE: school-desk green + water blue + pump black; Noto Sans Thai
+   LAYOUT: modest title, big 3D model, controls, then how-it-works list */
+:root{color-scheme:light dark;--bg:light-dark(#eef6f0,#0f1a16);--ink:light-dark(#13241c,#e6f2ea);--mut:light-dark(#4b6156,#9fb8aa);--acc:light-dark(#1d7fd6,#5fb4ff);--card:light-dark(#ffffff,#16241e);--line:light-dark(#cfe0d5,#26392f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,48px) max(4vw,14px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 10px}
+p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.sub{color:var(--mut);max-width:62ch}
+.fig{position:relative;height:min(68vh,620px);min-height:380px;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,light-dark(#dcefe3,#13221c),light-dark(#c9d3cc,#0c1411));margin-top:16px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.lbl{position:absolute;left:0;top:0;pointer-events:none;font-size:13px;font-weight:600;background:light-dark(rgba(255,255,255,.92),rgba(20,32,27,.9));color:var(--ink);border:1px solid var(--line);padding:3px 8px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-130%)}
+.lbl small{display:block;font-weight:400;color:var(--mut);font-size:11px;line-height:1.2}
+.hide .lbl,.flatv .lbl{display:none}
+#flat[hidden]{display:none}
+@media(max-width:600px){.lbl{font-size:11px;padding:2px 6px}.lbl small{display:none}}
+#flat{position:absolute;inset:0;width:100%;height:100%;padding:12px;color:var(--ink)}
+.err{position:absolute;left:10px;right:10px;bottom:10px;margin:0;font-size:12px;color:var(--mut)}
+@keyframes flow{to{stroke-dashoffset:-28}}#fd,#fr{animation:flow .6s linear infinite}.off{animation-play-state:paused!important;opacity:.25}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.ctl button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.ctl button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.ctl button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.lv{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:14px}
+.lv b{color:var(--ink);font-variant-numeric:tabular-nums}
+.hint{font-size:13px;color:var(--mut);margin-top:6px}
+</style>
+<section class="band">
+  <h1>โมเดลระบบหมุนเวียนน้ำ</h1>
+  <p class="sub">ถังบนโต๊ะปล่อยน้ำลงถังล่างผ่านก๊อกด้วยแรงโน้มถ่วง ส่วนปั๊มน้ำในถังล่างดันน้ำกลับขึ้นไปทางสายยางอีกเส้น <i>(Water recirculation loop: gravity down, pump up)</i></p>
+  <div class="fig" id="fig"><div class="load" id="load">กำลังโหลดโมเดล 3D…</div>
+  <svg id="flat" viewBox="0 0 420 430" role="img" aria-label="ภาพด้านข้างของระบบหมุนเวียนน้ำ" hidden>
+    <rect x="0" y="402" width="420" height="28" fill="#9a9e9b"/>
+    <rect x="150" y="168" width="250" height="8" fill="#7fd33a"/><rect x="150" y="176" width="250" height="5" fill="#eee"/>
+    <rect x="160" y="181" width="7" height="221" fill="#f4f4f4"/><rect x="384" y="181" width="7" height="221" fill="#f4f4f4"/>
+    <ellipse cx="320" cy="164" rx="20" ry="5" fill="#1f5fe0"/>
+    <path d="M170 168 V78 Q170 62 190 56 V38 H220 V56 Q240 62 240 78 V168 Z" fill="#8fd0ff" fill-opacity=".25" stroke="#7bbbe6" stroke-width="2"/>
+    <rect id="fwU" x="172" y="90" width="66" height="76" fill="#3fa7f0" fill-opacity=".6"/>
+    <rect x="240" y="152" width="14" height="7" fill="#fff"/><rect x="248" y="143" width="16" height="5" fill="#1f5fe0"/><rect x="250" y="159" width="6" height="8" fill="#fff"/>
+    <path d="M90 290 H200 L194 402 H96 Z" fill="#6fb6ff" fill-opacity=".25" stroke="#6fb6ff" stroke-width="2"/>
+    <rect id="fwL" x="94" y="330" width="102" height="70" fill="#3fa7f0" fill-opacity=".6"/>
+    <rect x="120" y="374" width="44" height="26" rx="3" fill="#1d1f22"/><rect x="138" y="362" width="8" height="12" fill="#2b2e33"/><circle id="fled" cx="128" cy="380" r="2.5" fill="#33ff77"/>
+    <path d="M162 392 C200 380 196 300 215 305 C240 310 260 400 410 400" fill="none" stroke="#111" stroke-width="2.5"/>
+    <g fill="none" stroke-linecap="round">
+      <path d="M253 167 C260 230 170 250 120 300 L118 335" stroke="#e8f4ff" stroke-opacity=".7" stroke-width="7"/>
+      <path id="fd" d="M253 167 C260 230 170 250 120 300 L118 335" stroke="#1d8cff" stroke-width="3" stroke-dasharray="4 10"/>
+      <path d="M142 362 C142 320 60 330 52 280 C36 160 70 12 205 14 L205 40" stroke="#e8f4ff" stroke-opacity=".7" stroke-width="7"/>
+      <path id="fr" d="M142 362 C142 320 60 330 52 280 C36 160 70 12 205 14 L205 40" stroke="#1d8cff" stroke-width="3" stroke-dasharray="4 10"/>
+    </g>
+    <g font-size="12" font-weight="600" fill="currentColor">
+      <text x="246" y="100">ถังน้ำบน</text><text x="266" y="140">ก๊อกน้ำ</text>
+      <text x="200" y="250">สายยาง 1 ↓</text><text x="10" y="200">สายยาง 2 ↑</text>
+      <text x="206" y="365">ปั๊มน้ำ</text><text x="8" y="320">ถังน้ำล่าง</text>
+    </g>
+  </svg>
+  <p class="err" id="err" hidden></p>
+</div>
+  <div class="ctl">
+    <button id="bPump" aria-pressed="true">ปั๊ม: เปิด</button>
+    <button id="bTap" aria-pressed="true">ก๊อก: เปิด</button>
+    <button id="bSpin" aria-pressed="false">หมุนอัตโนมัติ</button>
+    <button id="bLbl" aria-pressed="true">ป้ายชื่อ</button>
+    <button id="bReset">รีเซ็ต</button>
+    <button id="bView" aria-pressed="false">มุมมอง 2D</button>
+  </div>
+  <div class="lv" style="margin-top:10px"><span>ระดับน้ำถังบน <b id="vU">–</b></span><span>ระดับน้ำถังล่าง <b id="vL">–</b></span></div>
+  <p class="hint">ลากเพื่อหมุน · บีบ/สกรอลล์เพื่อซูม · ลองปิดปั๊มดูว่าน้ำถังบนลดลงยังไง</p>
+</section>
+
+<style>
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.how div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.how h3{margin:0 0 6px;font-size:17px}
+.how ul{margin:0;padding-left:18px}
+.how li{margin:2px 0}
+</style>
+<section class="band" style="padding-top:0">
+  <h2>หลักการทำงาน</h2>
+  <div class="how">
+    <div><h3>1 · ขาลง: แรงโน้มถ่วง</h3><ul><li>ถังบนสูงกว่า → ความดัน P = ρgh ที่ก๊อกสูง</li><li>เปิดก๊อก น้ำไหลลงสายยางเส้นที่ 1 สู่ถังล่าง</li><li><i>Gravity-driven flow, no power needed</i></li></ul></div>
+    <div><h3>2 · ขาขึ้น: ปั๊มน้ำ</h3><ul><li>ปั๊มแช่ (submersible pump) วางก้นถังล่าง</li><li>ดูดน้ำทางรูด้านข้าง แล้วดันออกหัวด้านบน</li><li>สายยางเส้นที่ 2 ต่อจากหัวปั๊ม ขึ้นไปปากถังบน</li></ul></div>
+    <div><h3>3 · สมดุล</h3><ul><li>อัตราปั๊ม = อัตราไหลลง → ระดับน้ำคงที่</li><li>ปิดปั๊ม: ถังบนค่อยๆ ลด ถังล่างเพิ่ม</li><li>ปั๊มต้องจมน้ำเสมอ ห้ามเดินแห้ง</li></ul></div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const fig=document.getElementById('fig'),flat=document.getElementById('flat'),err=document.getElementById('err'),load=document.getElementById('load');
+const st={pump:true,tap:true,spin:false,u:.7,l:.55,flat:false};
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const vU=document.getElementById('vU'),vL=document.getElementById('vL'),bV=document.getElementById('bView');
+let draw3d=null,reset3d=()=>{},canvas=null;
+function setFlat(on,msg){st.flat=on;flat.toggleAttribute('hidden',!on);if(canvas)canvas.style.visibility=on?'hidden':'visible';fig.classList.toggle('flatv',on);bV.setAttribute('aria-pressed',on);bV.textContent=on?'มุมมอง 3D':'มุมมอง 2D';if(msg){err.hidden=false;err.textContent=msg;}}
+const btn=(id,key,on,off)=>{const b=document.getElementById(id);b.addEventListener('click',()=>{st[key]=!st[key];b.setAttribute('aria-pressed',st[key]);if(on)b.textContent=st[key]?on:off;});};
+btn('bPump','pump','ปั๊ม: เปิด','ปั๊ม: ปิด');btn('bTap','tap','ก๊อก: เปิด','ก๊อก: ปิด');btn('bSpin','spin');
+const bL=document.getElementById('bLbl');bL.addEventListener('click',()=>{const h=fig.classList.toggle('hide');bL.setAttribute('aria-pressed',!h);});
+document.getElementById('bReset').addEventListener('click',()=>{st.u=.7;st.l=.55;reset3d();});
+bV.addEventListener('click',()=>{if(!draw3d&&st.flat){err.hidden=false;return;}setFlat(!st.flat);});
+
+function init3d(){
+ if(!window.THREE)throw new Error('โหลดไลบรารี 3D ไม่ได้ (เน็ต/บล็อก) เลยแสดงภาพ 2D แทน');
+ const t=document.createElement('canvas');if(!(t.getContext('webgl')||t.getContext('experimental-webgl')))throw new Error('เครื่อง/แอปนี้ไม่รองรับ WebGL เลยแสดงภาพ 2D แทน — ลองเปิดลิงก์ใน Chrome');
+ const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ R.setPixelRatio(Math.min(devicePixelRatio,2));
+ R.shadowMap.enabled=true;
+ canvas=R.domElement;fig.appendChild(canvas);
+ const S=new THREE.Scene();
+ const C=new THREE.PerspectiveCamera(42,1,1,2000);
+ // simple orbit control (drag = rotate, wheel/pinch = zoom)
+ const D0=()=>fig.clientWidth<520?340:290;
+ const O={target:new THREE.Vector3(-15,55,15),th:.62,ph:1.05,d:D0()};
+ const upd=()=>{O.ph=Math.min(1.5,Math.max(.2,O.ph));O.d=Math.min(520,Math.max(90,O.d));C.position.set(O.target.x+O.d*Math.sin(O.ph)*Math.sin(O.th),O.target.y+O.d*Math.cos(O.ph),O.target.z+O.d*Math.sin(O.ph)*Math.cos(O.th));C.lookAt(O.target);};
+ reset3d=()=>{O.th=.62;O.ph=1.05;O.d=D0();};
+ const pts=new Map();let pd=0;
+ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});});
+ canvas.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;
+  if(pts.size===1){O.th-=(e.clientX-p.x)*.008;O.ph-=(e.clientY-p.y)*.008;}
+  p.x=e.clientX;p.y=e.clientY;
+  if(pts.size===2){const [a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pd)O.d*=pd/d;pd=d;}});
+ const end=e=>{pts.delete(e.pointerId);pd=0;};
+ canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
+ canvas.addEventListener('wheel',e=>{e.preventDefault();O.d*=1+Math.sign(e.deltaY)*.08;},{passive:false});
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();draw3d=null;setFlat(true,'การแสดงผล 3D หยุดทำงาน เลยสลับเป็นภาพ 2D');});
+S.add(new THREE.HemisphereLight(0xffffff,0x88998f,0.75));
+ const sun=new THREE.DirectionalLight(0xffffff,0.85);
+ sun.position.set(120,240,140);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+ Object.assign(sun.shadow.camera,{left:-160,right:160,top:160,bottom:-160,near:10,far:600});
+ S.add(sun);
+ 
+ const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6},o));
+ const glass=c=>new THREE.MeshStandardMaterial({color:c,transparent:true,opacity:.22,roughness:.1,metalness:0,depthWrite:false,side:THREE.DoubleSide});
+ const add=(g,m,x,y,z,sh=true)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=sh;o.receiveShadow=true;S.add(o);return o;};
+ 
+ // floor
+ const fl=add(new THREE.CircleGeometry(260,48),M(0x9a9e9b,{roughness:.95}),0,0,0,false);fl.rotation.x=-Math.PI/2;
+ 
+ // table: green top, white legs
+ const TH=75,tx=0,tz=0;
+ add(new THREE.BoxGeometry(130,3,75),M(0x7fd33a,{roughness:.5}),tx,TH,tz);
+ add(new THREE.BoxGeometry(130,4,75),M(0xf2f2f2),tx,TH-3.4,tz);
+ for(const [a,b] of [[-60,-32],[60,-32],[-60,32],[60,32]])add(new THREE.CylinderGeometry(2.2,2,TH-4,16),M(0xf4f4f4),tx+a,(TH-4)/2,tz+b);
+ // blue cap lying on table
+ add(new THREE.CylinderGeometry(7,7,2.5,32),M(0x1f5fe0,{roughness:.35}),20,TH+2.8,-5);
+ 
+ // upper bottle (on table)
+ const ub={x:-42,z:18,y0:TH+1.5,r:14,h:44};
+ const ug=new THREE.Group();S.add(ug);
+ const ubody=new THREE.Mesh(new THREE.CylinderGeometry(ub.r,ub.r,ub.h,40,1,true),glass(0x8fd0ff));ubody.position.set(ub.x,ub.y0+ub.h/2,ub.z);ug.add(ubody);
+ const ubase=new THREE.Mesh(new THREE.CircleGeometry(ub.r,40),glass(0x8fd0ff));ubase.rotation.x=-Math.PI/2;ubase.position.set(ub.x,ub.y0+.2,ub.z);ug.add(ubase);
+ const sh=new THREE.Mesh(new THREE.CylinderGeometry(5.5,ub.r,8,40,1,true),glass(0x8fd0ff));sh.position.set(ub.x,ub.y0+ub.h+4,ub.z);ug.add(sh);
+ const nk=new THREE.Mesh(new THREE.CylinderGeometry(5.5,5.5,5,32,1,true),glass(0x8fd0ff));nk.position.set(ub.x,ub.y0+ub.h+10.5,ub.z);ug.add(nk);
+ for(const yy of [10,22,34]){const ring=new THREE.Mesh(new THREE.TorusGeometry(ub.r,.35,8,48),glass(0x9fd8ff));ring.rotation.x=Math.PI/2;ring.position.set(ub.x,ub.y0+yy,ub.z);ug.add(ring);}
+ const waterM=new THREE.MeshStandardMaterial({color:0x3fa7f0,transparent:true,opacity:.55,roughness:.15,depthWrite:false});
+ const uw=new THREE.Mesh(new THREE.CylinderGeometry(ub.r-.6,ub.r-.6,1,40),waterM);uw.renderOrder=1;S.add(uw);
+ 
+ // tap (blue) on bottle's lower side, facing +x
+ const tapX=ub.x+ub.r+2.5,tapY=ub.y0+4,tapZ=ub.z;
+ const tb=add(new THREE.CylinderGeometry(1.8,1.8,6,16),M(0xffffff),tapX,tapY,tapZ);tb.rotation.z=Math.PI/2;
+ add(new THREE.BoxGeometry(3,3,3),M(0xffffff),tapX+3,tapY,tapZ);
+ add(new THREE.BoxGeometry(6,1.6,2.2),M(0x1f5fe0,{roughness:.35}),tapX+3.5,tapY+2.8,tapZ);
+ const sp=add(new THREE.CylinderGeometry(1.4,1.4,5,16),M(0xffffff),tapX+3,tapY-3.5,tapZ);
+ 
+ // lower tank (on floor)
+ const lb={x:-5,z:62,r:16,h:32};
+ const lbody=new THREE.Mesh(new THREE.CylinderGeometry(lb.r,lb.r-1.5,lb.h,40,1,true),glass(0x6fb6ff));lbody.position.set(lb.x,lb.h/2,lb.z);S.add(lbody);
+ const lbase=new THREE.Mesh(new THREE.CircleGeometry(lb.r-1.5,40),glass(0x6fb6ff));lbase.rotation.x=-Math.PI/2;lbase.position.set(lb.x,.3,lb.z);S.add(lbase);
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(lb.r,.6,8,48),M(0x6fb6ff,{transparent:true,opacity:.6}));rim.rotation.x=Math.PI/2;rim.position.set(lb.x,lb.h,lb.z);S.add(rim);
+ const lw=new THREE.Mesh(new THREE.CylinderGeometry(lb.r-1.2,lb.r-2,1,40),waterM);lw.renderOrder=1;S.add(lw);
+ 
+ // pump inside lower tank
+ const px=lb.x+2,pz=lb.z-2;
+ const pump=new THREE.Group();S.add(pump);
+ const pb=new THREE.Mesh(new THREE.BoxGeometry(10,7,8),M(0x1d1f22,{roughness:.45}));pb.position.set(px,4,pz);pb.castShadow=true;pump.add(pb);
+ const pm=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,4,24),M(0x2b2e33,{roughness:.4}));pm.rotation.z=Math.PI/2;pm.position.set(px-6.5,4,pz);pump.add(pm);
+ for(let i=0;i<4;i++){const g=new THREE.Mesh(new THREE.BoxGeometry(.6,4,6),M(0x555a60));g.position.set(px+5.2,4,pz-2.2+i*1.5);g.scale.z=.18;pump.add(g);}
+ for(const f of [-3.5,3.5]){const ft=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,.6,12),M(0x444444));ft.position.set(px+f,.3,pz+3);pump.add(ft);const ft2=ft.clone();ft2.position.z=pz-3;pump.add(ft2);}
+ const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.6,4,16),M(0x2b2e33));nozzle.position.set(px,9.5,pz);pump.add(nozzle);
+ const pumpLight=new THREE.Mesh(new THREE.SphereGeometry(.7,12,8),new THREE.MeshBasicMaterial({color:0x33ff77}));pumpLight.position.set(px-2,7.6,pz+4);pump.add(pumpLight);
+ 
+ // hoses
+ const hoseM=new THREE.MeshStandardMaterial({color:0xe8f4ff,transparent:true,opacity:.42,roughness:.2,depthWrite:false});
+ const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+ const dCurve=new THREE.CatmullRomCurve3([V(tapX+3,tapY-6,tapZ),V(tapX+5,TH-15,tapZ+8),V(lb.x-4,45,lb.z-10),V(lb.x-5,lb.h+3,lb.z-3),V(lb.x-6,lb.h-10,lb.z+1)]);
+ const rCurve=new THREE.CatmullRomCurve3([V(px,11.5,pz),V(px+1,20,pz),V(px+4,lb.h+4,pz+6),V(lb.x+28,48,lb.z+5),V(-70,70,70),V(-82,110,35),V(ub.x-6,ub.y0+ub.h+26,ub.z+4),V(ub.x,ub.y0+ub.h+16,ub.z),V(ub.x,ub.y0+ub.h+6,ub.z)],false,'catmullrom',.35);
+ const dHose=new THREE.Mesh(new THREE.TubeGeometry(dCurve,80,1.25,10),hoseM);dHose.renderOrder=2;S.add(dHose);
+ const rHose=new THREE.Mesh(new THREE.TubeGeometry(rCurve,160,1.25,10),hoseM);rHose.renderOrder=2;S.add(rHose);
+ // power cord
+ const cCurve=new THREE.CatmullRomCurve3([V(px-4,6,pz+4),V(px-4,20,pz+10),V(lb.x-2,lb.h+3,lb.z+lb.r-1),V(lb.x+5,lb.h-6,lb.z+lb.r+4),V(lb.x+30,.6,lb.z+30),V(90,.6,60)]);
+ add(new THREE.TubeGeometry(cCurve,80,.55,8),M(0x111111),0,0,0);
+ 
+ // water particles
+ const dropM=new THREE.MeshBasicMaterial({color:0x1d8cff});
+ const mk=(n,curve)=>Array.from({length:n},(_,i)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.85,8,6),dropM);S.add(m);return {m,t:i/n,curve};});
+ const dD=mk(18,dCurve),dR=mk(40,rCurve);
+ // falling stream at return outlet
+ const stream=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,1,8),new THREE.MeshBasicMaterial({color:0x3fa7f0,transparent:true,opacity:.7}));S.add(stream);
+ 
+ // labels
+ const L=[
+  ['ถังน้ำบน','Upper reservoir',()=>V(ub.x-ub.r,ub.y0+ub.h*.6,ub.z)],
+  ['ก๊อกน้ำ','Tap / valve',()=>V(tapX+4,tapY+4,tapZ)],
+  ['สายยาง 1 (น้ำไหลลง)','Gravity hose',()=>dCurve.getPointAt(.45)],
+  ['สายยาง 2 (ปั๊มส่งขึ้น)','Pump outlet hose',()=>rCurve.getPointAt(.55)],
+  ['ปั๊มน้ำ (แช่ในถัง)','Submersible pump',()=>V(px-4,2,pz+lb.r)],
+  ['ถังน้ำล่าง','Lower tank',()=>V(lb.x+lb.r+4,lb.h+10,lb.z-lb.r)],
+  ['สายไฟปั๊ม','Power cord',()=>cCurve.getPointAt(.75)],
+ ].map(([a,b,f])=>{const e=document.createElement('div');e.className='lbl';e.innerHTML=a+'<small>'+b+'</small>';fig.appendChild(e);return {e,f};});
+ 
+ 
+ function size(){const w=fig.clientWidth||300,h=fig.clientHeight||380;R.setSize(w,h,false);C.aspect=w/h;C.fov=w<520?54:42;C.updateProjectionMatrix();}
+ const ro=new ResizeObserver(size);ro.observe(fig);size();
+ const tmp=new THREE.Vector3();
+ return (dt,now,down,up)=>{
+  const uh=Math.max(.01,st.u*ub.h);uw.scale.y=uh;uw.position.set(ub.x,ub.y0+uh/2+.3,ub.z);
+  const lh=Math.max(.01,st.l*(lb.h-2));lw.scale.y=lh;lw.position.set(lb.x,lh/2+.4,lb.z);
+  const sp=reduce?0:1;
+  for(const d of dD){d.m.visible=down>0;if(down>0)d.t=(d.t+dt*.35*sp)%1;d.m.position.copy(dCurve.getPointAt(d.t));}
+  for(const d of dR){d.m.visible=up>0;if(up>0)d.t=(d.t+dt*.18*sp)%1;d.m.position.copy(rCurve.getPointAt(d.t));}
+  const top=ub.y0+ub.h+6,sur=ub.y0+uh;stream.visible=up>0;stream.scale.y=Math.max(.1,top-sur);stream.position.set(ub.x,(top+sur)/2,ub.z);
+  pumpLight.material.color.set(st.pump?(st.l>.12?0x33ff77:0xffaa00):0x553333);
+  if(st.spin&&!reduce)O.th+=dt*.35;
+  upd();R.render(S,C);
+  const w=fig.clientWidth,h=fig.clientHeight;
+  for(const l of L){tmp.copy(l.f()).project(C);l.e.style.visibility=(tmp.z<1&&!st.flat)?'visible':'hidden';l.e.style.transform=`translate(${(tmp.x*.5+.5)*w}px,${(-tmp.y*.5+.5)*h}px) translate(-50%,-130%)`;}
+ };
+}
+
+try{draw3d=init3d();load.remove();}catch(e){load.remove();setFlat(true,e.message);}
+
+const fwU=document.getElementById('fwU'),fwL=document.getElementById('fwL'),fd=document.getElementById('fd'),fr=document.getElementById('fr'),fled=document.getElementById('fled');
+let last=performance.now();
+function frame(now){
+ const dt=Math.max(0,Math.min((now-last)/1000,.05));last=now;
+ const down=st.tap&&st.u>.04?.05*Math.sqrt(st.u):0;
+ const up=st.pump&&st.l>.12?.05*Math.sqrt(.7):0;
+ st.u=Math.min(.95,Math.max(0,st.u+(up-down)*dt));
+ st.l=Math.min(.95,Math.max(0,st.l+(down-up)*dt*.95));
+ vU.textContent=Math.round(st.u*100)+'%';vL.textContent=Math.round(st.l*100)+'%';
+ const hu=st.u*100,hl=st.l*100;fwU.setAttribute('y',166-hu*.95);fwU.setAttribute('height',hu*.95);fwL.setAttribute('y',400-hl*1.05);fwL.setAttribute('height',hl*1.05);
+ fd.classList.toggle('off',!down);fr.classList.toggle('off',!up);fled.setAttribute('fill',st.pump?(st.l>.12?'#33ff77':'#ffaa00'):'#553333');
+ if(draw3d&&!st.flat){try{draw3d(dt,now,down,up);}catch(e){draw3d=null;setFlat(true,'แสดงผล 3D ผิดพลาด: '+e.message);}}
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
